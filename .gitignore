@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+
+# Claude
+.claude/
+
+# Misc
+*.log
+*.tsbuildinfo

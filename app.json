@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "GreenList",
+    "slug": "greenlist",
+    "version": "1.0.0",
+    "sdkVersion": "54.0.0",
+    "platforms": ["ios", "android", "web"],
+    "plugins": [
+      "expo-asset",
+      "expo-font"
+    ]
+  }
+}

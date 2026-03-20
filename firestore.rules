@@ -1,0 +1,83 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function hasValidListCreateData() {
+      return request.resource.data.keys().hasOnly([
+        'title',
+        'color',
+        'category',
+        'isFavorite',
+        'isDraft',
+        'sharedWith',
+        'ownerId',
+        'date',
+        'items',
+        'createdAt',
+        'updatedAt'
+      ])
+      && request.resource.data.ownerId == request.auth.uid
+      && request.resource.data.title is string
+      && request.resource.data.color is string
+      && request.resource.data.items is list
+      && request.resource.data.sharedWith is list;
+    }
+
+    function hasValidListUpdateData() {
+      return request.resource.data.ownerId == resource.data.ownerId
+      && request.resource.data.ownerId == request.auth.uid;
+    }
+
+    function isListReader() {
+      return resource.data.ownerId == request.auth.uid
+        || request.auth.uid in resource.data.get('sharedWith', []);
+    }
+
+    function isSharedCollaboratorUpdate() {
+      return request.auth.uid in resource.data.get('sharedWith', [])
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'updatedAt']);
+    }
+
+    function canWriteFriendRequestToUser(uid) {
+      return isSignedIn()
+        && request.auth.uid != uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friendRequests'])
+        && request.resource.data.friendRequests is list
+        && request.resource.data.friendRequests.hasAny([request.auth.uid]);
+    }
+
+    function canAddSelfToFriendIds(uid) {
+      return isSignedIn()
+        && request.auth.uid != uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friendIds'])
+        && request.resource.data.friendIds is list
+        && request.resource.data.friendIds.hasAny([request.auth.uid]);
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn();
+      allow create, delete: if isOwner(uid);
+      allow update: if isOwner(uid)
+        || canWriteFriendRequestToUser(uid)
+        || canAddSelfToFriendIds(uid);
+    }
+
+    match /lists/{listId} {
+      allow read: if isSignedIn() && isListReader();
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && hasValidListCreateData();
+      allow update: if isSignedIn() && (
+        hasValidListUpdateData()
+        || isSharedCollaboratorUpdate()
+      );
+    }
+  }
+}
